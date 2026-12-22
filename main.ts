@@ -1,8 +1,10 @@
 // Byte-Golf: sort TSV rows ascending by 2nd column, numeric-aware
 // (digit runs compare by value, the rest lexicographically), stable.
+// Rewritten by hand on 2026-12-22 for the retry submission.
 
 import * as fs from "node:fs";
 import * as path from "node:path";
+
 function run(solve: (data: string) => string): void {
   if (fs.existsSync("/input") && fs.statSync("/input").isDirectory()) {
     const names = fs.readdirSync("/input").filter((n) => n.endsWith(".in")).sort();
@@ -20,15 +22,19 @@ function run(solve: (data: string) => string): void {
   process.stdout.write(solve(fs.readFileSync(0, "utf8")));
 }
 
+function isDigit(ch: string): boolean {
+  return ch >= "0" && ch <= "9";
+}
+
 function cmp(a: string, b: string): number {
   let i = 0, j = 0;
   while (i < a.length && j < b.length) {
-    const da = a[i] >= "0" && a[i] <= "9", db = b[j] >= "0" && b[j] <= "9";
-    if (da && db) {
+    if (isDigit(a[i]) && isDigit(b[j])) {
       let x = "", y = "";
-      while (i < a.length && a[i] >= "0" && a[i] <= "9") x += a[i++];
-      while (j < b.length && b[j] >= "0" && b[j] <= "9") y += b[j++];
-      x = x.replace(/^0+/, ""); y = y.replace(/^0+/, "");
+      while (i < a.length && isDigit(a[i])) x += a[i++];
+      while (j < b.length && isDigit(b[j])) y += b[j++];
+      x = x.replace(/^0+/, "");
+      y = y.replace(/^0+/, "");
       if (x.length !== y.length) return x.length - y.length;
       if (x !== y) return x < y ? -1 : 1;
     } else {
@@ -38,13 +44,13 @@ function cmp(a: string, b: string): number {
   }
   return (a.length - i) - (b.length - j);
 }
+
 function solve(data: string): string {
   const rows = data.split(/\r?\n/);
   if (rows.length && rows[rows.length - 1] === "") rows.pop();
-  return rows
-    .map((r, i) => [r.split("\t")[1] ?? "", i, r] as const)
-    .sort((p, q) => cmp(p[0], q[0]) || p[1] - q[1])
-    .map((p) => p[2]).join("\n") + (rows.length ? "\n" : "");
+  const decorated = rows.map((r, i) => [r.split("\t")[1] ?? "", i, r] as const);
+  decorated.sort((p, q) => cmp(p[0], q[0]) || p[1] - q[1]);
+  return decorated.map((p) => p[2]).join("\n") + (rows.length ? "\n" : "");
 }
-// Revised 2026-12-22: notes added alongside the solver.
+
 run(solve);
