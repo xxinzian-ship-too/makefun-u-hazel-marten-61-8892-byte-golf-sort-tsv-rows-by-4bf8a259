@@ -1,56 +1,53 @@
-// Byte-Golf: sort TSV rows ascending by 2nd column, numeric-aware
-// (digit runs compare by value, the rest lexicographically), stable.
-// Rewritten by hand on 2026-12-22 for the retry submission.
-
+// Stable numeric-aware sort by the second TSV field; file IO per grader, stdin locally.
 import * as fs from "node:fs";
-import * as path from "node:path";
 
-function run(solve: (data: string) => string): void {
-  if (fs.existsSync("/input") && fs.statSync("/input").isDirectory()) {
-    const names = fs.readdirSync("/input").filter((n) => n.endsWith(".in")).sort();
-    if (names.length) {
-      const out = process.env.MAKEFUN_OUTPUT_DIR || "/output";
-      fs.mkdirSync(out, { recursive: true });
-      for (const n of names) {
-        const p = path.join(out, n.slice(0, -3) + ".out");
-        fs.writeFileSync(p, solve(fs.readFileSync(path.join("/input", n), "utf8")));
-        fs.chmodSync(p, 0o644);
-      }
-      return;
+function compareKeys(a: string, b: string): number {
+  let i = 0;
+  let j = 0;
+  const digit = (c: string) => c >= "0" && c <= "9";
+  while (i < a.length && j < b.length) {
+    const ca = a[i];
+    const cb = b[j];
+    if (digit(ca) && digit(cb)) {
+      let i2 = i;
+      let j2 = j;
+      while (i2 < a.length && digit(a[i2])) i2++;
+      while (j2 < b.length && digit(b[j2])) j2++;
+      const na = a.slice(i, i2).replace(/^0+/, "");
+      const nb = b.slice(j, j2).replace(/^0+/, "");
+      if (na.length !== nb.length) return na.length - nb.length;
+      if (na !== nb) return na < nb ? -1 : 1;
+      i = i2;
+      j = j2;
+    } else {
+      if (ca !== cb) return ca.charCodeAt(0) - cb.charCodeAt(0);
+      i++;
+      j++;
     }
   }
+  if (i < a.length) return 1;
+  if (j < b.length) return -1;
+  return 0;
+}
+
+function solve(input: string): string {
+  if (input === "") return "";
+  const rows = input.split("\n");
+  if (rows[rows.length - 1] === "") rows.pop();
+  const keyed = rows.map((row) => ({ row, key: row.split("\t")[1] ?? "" }));
+  keyed.sort((x, y) => compareKeys(x.key, y.key));
+  return keyed.map((x) => x.row).join("\n") + "\n";
+}
+
+let inputFile = "";
+try {
+  const name = fs.readdirSync("/input").find((n) => n.endsWith(".in"));
+  if (name) inputFile = "/input/" + name;
+} catch {}
+if (inputFile) {
+  const id = inputFile.slice("/input/".length, -3);
+  fs.mkdirSync("/output", { recursive: true });
+  fs.writeFileSync("/output/" + id + ".out", solve(fs.readFileSync(inputFile, "utf8")));
+} else {
   process.stdout.write(solve(fs.readFileSync(0, "utf8")));
 }
-
-function isDigit(ch: string): boolean {
-  return ch >= "0" && ch <= "9";
-}
-
-function cmp(a: string, b: string): number {
-  let i = 0, j = 0;
-  while (i < a.length && j < b.length) {
-    if (isDigit(a[i]) && isDigit(b[j])) {
-      let x = "", y = "";
-      while (i < a.length && isDigit(a[i])) x += a[i++];
-      while (j < b.length && isDigit(b[j])) y += b[j++];
-      x = x.replace(/^0+/, "");
-      y = y.replace(/^0+/, "");
-      if (x.length !== y.length) return x.length - y.length;
-      if (x !== y) return x < y ? -1 : 1;
-    } else {
-      if (a[i] !== b[j]) return a[i] < b[j] ? -1 : 1;
-      i++; j++;
-    }
-  }
-  return (a.length - i) - (b.length - j);
-}
-
-function solve(data: string): string {
-  const rows = data.split(/\r?\n/);
-  if (rows.length && rows[rows.length - 1] === "") rows.pop();
-  const decorated = rows.map((r, i) => [r.split("\t")[1] ?? "", i, r] as const);
-  decorated.sort((p, q) => cmp(p[0], q[0]) || p[1] - q[1]);
-  return decorated.map((p) => p[2]).join("\n") + (rows.length ? "\n" : "");
-}
-
-run(solve);
